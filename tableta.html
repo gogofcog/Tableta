@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Ecran Tabletă</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, living window onto the sky — a home wall display
+   IDEA: the tablet becomes a window; the weather outside fills the whole screen
+   PICTURE: full-screen animated sky (sun, moon, stars, clouds, rain, snow, lightning, sunset)
+   COLOUR and TYPE: the sky's own colours; white text on frosted glass; Outfit
+   LAYOUT: big clock left, current weather right, forecast strip, calendar + radio below */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 Outfit,system-ui,sans-serif;color:#fff;background:#1c2550;overflow-x:clip}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+.app{position:relative;z-index:1;min-height:100vh;display:grid;gap:18px;padding:clamp(14px,2.5vw,32px);
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;
+  grid-template-areas:"hero now" "fc fc" "cal radio" "foot foot";text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.glass{background:rgba(10,14,30,.26);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+  border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:18px 20px}
+.hero{grid-area:hero;align-self:center}
+.clock{font-size:clamp(64px,11vw,150px);font-weight:300;line-height:1;letter-spacing:-.02em}
+.clock small{font-size:.35em;opacity:.75;margin-left:.15em}
+.date{font-size:clamp(20px,2.4vw,30px);font-weight:400;margin-top:6px;text-transform:capitalize}
+.loc{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:18px;opacity:.92;background:rgba(0,0,0,.18);padding:6px 14px;border-radius:99px}
+.now{grid-area:now;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center}
+.now .ico{width:clamp(90px,10vw,130px);height:clamp(90px,10vw,130px)}
+.temp{font-size:clamp(56px,7vw,92px);font-weight:600;line-height:1}
+.desc{font-size:22px;grid-column:1/-1}
+.det{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:16px;opacity:.9}
+.fc{grid-area:fc;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:12px}
+.day{text-align:center;padding:8px 4px;border-radius:14px}
+.day:first-child{background:rgba(255,255,255,.12)}
+.day b{display:block;font-weight:600;text-transform:capitalize}
+.day svg{width:52px;height:52px;display:block;margin:4px auto}
+.day .mm{font-size:17px}.day .mm span{opacity:.65;margin-left:6px}
+.day .pp{font-size:13px;opacity:.8;margin-top:2px}
+.cal{grid-area:cal}
+.cal h3,.radio h3{margin:0 0 10px;font-size:20px;font-weight:600;text-transform:capitalize}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.grid div{padding:7px 0;border-radius:10px;font-size:16px}
+.grid .h{font-size:13px;opacity:.7;padding:2px 0}
+.grid .o{opacity:.3}.grid .we{color:#ffd9a8}
+.grid .t{background:#fff;color:#1a2030;font-weight:700;text-shadow:none}
+.radio{grid-area:radio;display:flex;flex-direction:column;gap:12px}
+.st{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:99px;
+  padding:10px 16px;min-height:44px;cursor:pointer;text-shadow:none}
+button:hover{background:rgba(255,255,255,.24)}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+button.on{background:#fff;color:#1a2030;font-weight:600}
+.player{display:flex;align-items:center;gap:14px}
+.play{width:64px;height:64px;border-radius:50%;padding:0;font-size:24px;flex:none;background:#fff;color:#1a2030}
+.player .info{flex:1}.player .info b{display:block;font-size:19px}.player .info span{font-size:14px;opacity:.8}
+input[type=range]{width:100%;accent-color:#fff;height:32px}
+.tools{position:fixed;top:12px;right:12px;z-index:3;display:flex;gap:8px}
+.tools button{width:48px;height:48px;padding:0;font-size:20px;background:rgba(0,0,0,.25)}
+.panel{position:fixed;inset:0;z-index:4;background:rgba(5,8,20,.6);display:none;align-items:center;justify-content:center;padding:16px}
+.panel.open{display:flex}
+.panel .glass{background:rgba(20,26,48,.92);max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.panel h2{margin:0 0 12px;font-size:24px}.panel p{margin:16px 0 8px;opacity:.85}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input{flex:1;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;min-height:44px}
+.res button{display:block;width:100%;text-align:left;border-radius:12px;margin-top:6px}
+.msg{font-size:14px;opacity:.85;min-height:1.2em}
+.mine{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.mine span{flex:1;font-size:17px}.mine button{width:44px;padding:0}
+.demo{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font-size:13px;background:rgba(0,0,0,.4);padding:6px 14px;border-radius:99px;display:none}
+.alert{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:5;width:min(92vw,620px);display:flex;align-items:center;gap:16px;
+  padding:16px 18px;border-radius:22px;background:rgba(15,20,40,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.25);box-shadow:0 18px 50px rgba(0,0,0,.4);transition:transform .5s cubic-bezier(.2,.9,.3,1.2)}
+.alert.show{transform:translate(-50%,0)}
+.al-ico{font-size:44px;line-height:1}.al-txt{flex:1}.al-txt b{display:block;font-size:22px}.al-txt span{font-size:17px;opacity:.9}
+.alert button{width:44px;padding:0;flex:none}
+@media(prefers-reduced-motion:reduce){.alert{transition:none}}
+.foot{grid-area:foot;text-align:center;font-size:14px;letter-spacing:.04em;opacity:.75;padding-bottom:4px}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "now" "fc" "cal" "radio" "foot"}
+  .fc{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="tools">
+  <button id="fsBtn" title="Ecran complet" aria-label="Ecran complet">⛶</button>
+  <button id="setBtn" title="Setări" aria-label="Setări">⚙</button>
+</div>
+
+<main class="app">
+  <section class="hero">
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+    <div class="loc">📍 <span id="locName">Southampton</span></div>
+  </section>
+
+  <section class="now glass">
+    <div class="ico" id="nowIco"></div>
+    <div class="temp" id="nowTemp">--°</div>
+    <div class="desc" id="nowDesc">Se încarcă vremea…</div>
+    <div class="det" id="nowDet"></div>
+  </section>
+
+  <section class="fc glass" id="fc"></section>
+
+  <section class="cal glass">
+    <h3 id="calTitle"></h3>
+    <div class="grid" id="calGrid"></div>
+  </section>
+
+  <section class="radio glass">
+    <h3>Radio</h3>
+    <div class="player">
+      <button class="play" id="playBtn" aria-label="Pornește radioul">▶</button>
+      <div class="info"><b id="stName">Alege un post</b><span id="stState">Oprit</span></div>
+    </div>
+    <input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" aria-label="Volum">
+    <div class="st" id="stations"></div>
+  </section>
+  <footer class="foot">Made by Gogo</footer>
+</main>
+
+<div class="alert" id="alert" role="status" aria-live="polite"><div class="al-ico" id="alIco"></div><div class="al-txt"><b id="alTitle"></b><span id="alBody"></span></div><button id="alClose" aria-label="Închide">✕</button></div>
+<div class="demo" id="demoTag">Previzualizare: aici vremea nu e cea reală</div>
+
+<div class="panel" id="panel">
+  <div class="glass">
+    <h2>Setări</h2>
+    <p>Orașul tău</p>
+    <div class="row"><input id="city" placeholder="ex. Southampton, Bucuresti" autocomplete="off"><button id="cityBtn">Caută</button></div>
+    <div class="res" id="cityRes"></div>
+    <div class="row" style="margin-top:8px"><button id="gpsBtn">📍 Folosește locația tabletei</button></div>
+    <div class="msg" id="locMsg"></div>
+    <p>Posturile mele de radio</p>
+    <div id="myList"></div>
+    <p>Adaugă un post nou</p>
+    <div class="row"><input id="stQ" placeholder="ex. Pro FM, Radio Romania, BBC" autocomplete="off"><button id="stBtn">Caută</button></div>
+    <div class="msg" id="stMsg"></div>
+    <div class="res" id="stRes"></div>
+    <div class="row" style="margin-top:8px"><button id="stReset">Revino la lista inițială</button></div>
+    <p>Alerte de vreme</p>
+    <div class="row"><button id="alOn"></button><button id="alSnd"></button><button id="alTest">Arată o alertă de test</button></div>
+    <p>Previzualizează fundalul</p>
+    <div class="row" id="demoBtns"></div>
+    <p></p>
+    <div class="row"><button id="closeBtn" class="on">Gata</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Location ---------- */
+let loc=store.get('loc',{name:'Southampton',lat:50.9097,lon:-1.4044});
+$('locName').textContent=loc.name;
+
+/* ---------- Weather codes ---------- */
+const CODES={0:['clear','Senin'],1:['clear','Mai mult senin'],2:['partly','Parțial noros'],3:['cloudy','Înnorat'],
+45:['fog','Ceață'],48:['fog','Ceață cu chiciură'],51:['drizzle','Burniță ușoară'],53:['drizzle','Burniță'],55:['drizzle','Burniță densă'],
+56:['drizzle','Burniță înghețată'],57:['drizzle','Burniță înghețată'],61:['rain','Ploaie ușoară'],63:['rain','Ploaie'],65:['rain','Ploaie puternică'],
+66:['rain','Ploaie înghețată'],67:['rain','Ploaie înghețată'],71:['snow','Ninsoare ușoară'],73:['snow','Ninsoare'],75:['snow','Ninsoare abundentă'],
+77:['snow','Grăunțe de zăpadă'],80:['rain','Averse ușoare'],81:['rain','Averse'],82:['storm','Averse violente'],85:['snow','Averse de zăpadă'],
+86:['snow','Averse puternice de zăpadă'],95:['storm','Furtună'],96:['storm','Furtună cu grindină'],99:['storm','Furtună cu grindină']};
+const codeInfo=c=>CODES[c]||['cloudy','—'];
+
+/* ---------- Icons ---------- */
+function icon(kind,night){
+  const sun='<g stroke="#ffd54a" stroke-width="3" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${24+13*Math.cos(r)}" y1="${20+13*Math.sin(r)}" x2="${24+17*Math.cos(r)}" y2="${20+17*Math.sin(r)}"/>`}).join('')+'</g><circle cx="24" cy="20" r="9" fill="#ffd54a"/>';
+  const moon='<path d="M28 8a12 12 0 1 0 10 18A10 10 0 0 1 28 8z" fill="#f3f0d6"/>';
+  const cloud=(f)=>`<path d="M13 40h24a8 8 0 0 0 0-16 11 11 0 0 0-21-2A9 9 0 0 0 13 40z" fill="${f}"/>`;
+  const sky=night?moon:sun;
+  if(kind==='clear')return `<svg viewBox="0 0 48 48">${sky}</svg>`;
+  if(kind==='partly')return `<svg viewBox="0 0 48 48"><g transform="translate(-6,-4) scale(.85)">${sky}</g>${cloud('#f4f7fb')}</svg>`;
+  if(kind==='cloudy')return `<svg viewBox="0 0 48 48"><g transform="translate(6,-6) scale(.8)">${cloud('#b9c3ce')}</g>${cloud('#eef2f6')}</svg>`;
+  if(kind==='fog')return `<svg viewBox="0 0 48 48"><g transform="translate(0,-8)">${cloud('#dfe4ea')}</g><g stroke="#e6ebf0" stroke-width="3" stroke-linecap="round"><line x1="8" y1="38" x2="40" y2="38"/><line x1="12" y1="44" x2="36" y2="44"/></g></svg>`;
+  const top=`<g transform="translate(0,-8)">${cloud(kind==='storm'?'#9aa5b2':'#dfe5ec')}</g>`;
+  if(kind==='rain'||kind==='drizzle')return `<svg viewBox="0 0 48 48">${top}<g stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"><line x1="16" y1="36" x2="13" y2="44"/><line x1="25" y1="36" x2="22" y2="44"/>${kind==='rain'?'<line x1="34" y1="36" x2="31" y2="44"/>':''}</g></svg>`;
+  if(kind==='snow')return `<svg viewBox="0 0 48 48">${top}<g fill="#fff"><circle cx="16" cy="39" r="2.4"/><circle cx="25" cy="43" r="2.4"/><circle cx="33" cy="38" r="2.4"/></g></svg>`;
+  return `<svg viewBox="0 0 48 48">${top}<path d="M25 33l-6 9h5l-3 6 9-10h-5l3-5z" fill="#ffd54a"/></svg>`;
+}
+
+/* ---------- Clock & calendar ---------- */
+function tick(){
+  const d=new Date();
+  const hm=d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+  $('clock').innerHTML=esc(hm)+'<small>'+String(d.getSeconds()).padStart(2,'0')+'</small>';
+  $('date').textContent=d.toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+let calDay=-1;
+function drawCal(){
+  const d=new Date();if(d.getDate()===calDay)return;calDay=d.getDate();
+  const y=d.getFullYear(),m=d.getMonth();
+  $('calTitle').textContent=d.toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
+  const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate();
+  let h=['Lu','Ma','Mi','Jo','Vi','Sâ','Du'].map(x=>`<div class="h">${x}</div>`).join('');
+  for(let i=first;i>0;i--)h+=`<div class="o">${prev-i+1}</div>`;
+  for(let i=1;i<=days;i++){const wd=(first+i-1)%7;h+=`<div class="${i===d.getDate()?'t':wd>4?'we':''}">${i}</div>`}
+  const tail=(7-(first+days)%7)%7;for(let i=1;i<=tail;i++)h+=`<div class="o">${i}</div>`;
+  $('calGrid').innerHTML=h;
+}
+tick();drawCal();setInterval(()=>{tick();drawCal()},1000);
+
+/* ---------- Weather ---------- */
+let wx=null,demo=null;
+async function loadWeather(){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&hourly=weather_code,precipitation_probability&timezone=auto&timeformat=unixtime&forecast_days=6`;
+  try{
+    const r=await fetch(u);if(!r.ok)throw 0;wx=await r.json();wx.got=Date.now();
+    $('demoTag').style.display='none';renderWeather();checkAlerts();
+  }catch(e){
+    if(!wx){fakeWeather();$('demoTag').style.display='block';renderWeather()}
+  }
+}
+function fakeWeather(){
+  const now=Date.now()/1000,day=86400,d0=new Date();d0.setHours(7,40,0,0);const sr=d0/1000,ss=sr+8.4*3600;
+  wx={fake:1,current:{temperature_2m:9,apparent_temperature:6,relative_humidity_2m:78,weather_code:61,wind_speed_10m:18,is_day:1},
+    daily:{time:[0,1,2,3,4,5].map(i=>now+i*day),weather_code:[61,3,2,0,71,95],temperature_2m_max:[11,10,12,9,4,8],temperature_2m_min:[6,5,4,1,-1,3],
+    sunrise:[0,1,2,3,4,5].map(i=>sr+i*day),sunset:[0,1,2,3,4,5].map(i=>ss+i*day),precipitation_probability_max:[80,30,10,0,70,90]}};
+}
+function phaseNow(){
+  if(!wx)return 'day';
+  const t=Date.now()/1000,sr=wx.daily.sunrise[0],ss=wx.daily.sunset[0],g=45*60;
+  if(Math.abs(t-ss)<g||Math.abs(t-sr)<g)return 'golden';
+  return (t>sr&&t<ss)?'day':'night';
+}
+function renderWeather(){
+  if(wx.fake){
+    const ph=phaseNow();
+    $('nowIco').innerHTML=icon('partly',ph==='night');$('nowTemp').textContent='--°';
+    $('nowDesc').textContent='Vremea live nu merge pe acest link';
+    $('nowDet').innerHTML='<span>Pe tabletă (din fișier sau de pe site) vremea și animațiile sunt cele reale.</span>';
+    $('fc').innerHTML='<div class="day" style="grid-column:1/-1;background:none">Prognoza pe 6 zile apare aici când aplicația rulează pe tabletă.</div>';
+    if(!demo)setScene('partly',ph);return;
+  }
+  const c=wx.current,[kind,txt]=codeInfo(c.weather_code),ph=phaseNow();
+  $('nowIco').innerHTML=icon(kind,ph==='night');
+  $('nowTemp').textContent=Math.round(c.temperature_2m)+'°';
+  $('nowDesc').textContent=txt;
+  const fmt=s=>new Date(s*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+  $('nowDet').innerHTML=[`Se simte ${Math.round(c.apparent_temperature)}°`,`Umiditate ${c.relative_humidity_2m}%`,`Vânt ${Math.round(c.wind_speed_10m)} km/h`,
+    `Răsărit ${fmt(wx.daily.sunrise[0])}`,`Apus ${fmt(wx.daily.sunset[0])}`,
+    wx.fake?'Previzualizare':`Actualizat ${new Date(wx.got||Date.now()).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})}`].map(x=>`<span>${esc(x)}</span>`).join('');
+  const dd=wx.daily;
+  $('fc').innerHTML=dd.time.map((t,i)=>{
+    const [k]=codeInfo(dd.weather_code[i]);
+    const name=i===0?'Azi':new Date(t*1000).toLocaleDateString('ro-RO',{weekday:'short'});
+    return `<div class="day"><b>${esc(name)}</b>${icon(k,false)}<div class="mm">${Math.round(dd.temperature_2m_max[i])}°<span>${Math.round(dd.temperature_2m_min[i])}°</span></div><div class="pp">💧 ${Number(dd.precipitation_probability_max[i])||0}%</div></div>`;
+  }).join('');
+  if(!demo)setScene(kind,ph);
+}
+loadWeather();setInterval(loadWeather,10*60*1000);
+setInterval(()=>{if(wx&&!demo)renderWeather()},60*1000);
+
+/* ---------- Sky animation ---------- */
+const cv=$('sky'),cx=cv.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,scene={kind:'clear',phase:'day'},clouds=[],drops=[],flakes=[],stars=[],flash=0;
+function resize(){const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);build()}
+const SKY={
+  day:{clear:['#1e78d0','#8fcaf3'],partly:['#3b86cc','#a9d2ee'],cloudy:['#5f7486','#aebbc6'],fog:['#8f999f','#cfd5d8'],drizzle:['#56677a','#97a4b0'],rain:['#3a4857','#748190'],storm:['#1b222c','#46505d'],snow:['#8199ae','#dde6ee']},
+  golden:['#24285a','#b8507a','#f7a35c'],
+  night:['#050916','#18224a']};
+const CFG={clear:[0,0,0],partly:[5,0,0],cloudy:[10,0,0],fog:[4,0,0],drizzle:[9,90,0],rain:[10,240,0],storm:[11,380,0],snow:[7,0,190]};
+function setScene(kind,phase){if(scene.kind===kind&&scene.phase===phase&&clouds.length+drops.length+flakes.length)return;scene={kind,phase};build()}
+/* Realistic clouds: each cloud is pre-painted once onto its own canvas from dozens of soft,
+   light-from-above puffs, then shaded underneath and softly blurred. Drawing is then cheap. */
+const TONES={day:['255,255,255','236,241,247','150,166,188'],grey:['238,241,245','205,213,222','120,133,150'],
+  rain:['168,177,190','132,142,156','62,70,84'],storm:['118,126,138','82,90,102','30,34,44'],
+  night:['112,122,152','78,88,118','26,30,50'],gold:['255,222,196','244,168,150','112,78,118']};
+function toneFor(){const k=scene.kind,p=scene.phase;
+  if(k==='storm')return TONES.storm;if(k==='rain'||k==='drizzle')return p==='night'?TONES.storm:TONES.rain;
+  if(p==='night')return TONES.night;if(p==='golden')return TONES.gold;if(k==='cloudy'||k==='fog'||k==='snow')return TONES.grey;return TONES.day}
+function makeCloud(w,h,tone,flat){
+  const pad=Math.round(h*.25),c=document.createElement('canvas');c.width=w+pad*2;c.height=h+pad*2;const g=c.getContext('2d');
+  const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const q=t.getContext('2d');
+  const [L,M,S]=tone,n=Math.round(26+w/12);
+  for(let i=0;i<n;i++){
+    const u=Math.random(),bulge=Math.sin(Math.PI*u),x=pad+w*(.06+.88*u);
+    const r=h*(flat?.22:.16+.22*bulge)*(.65+Math.random()*.6);
+    const y=pad+h*.78-r*.55-Math.random()*h*(flat?.18:.42)*bulge;
+    const gr=q.createRadialGradient(x-r*.25,y-r*.45,r*.05,x,y,r);
+    gr.addColorStop(0,`rgba(${L},.95)`);gr.addColorStop(.55,`rgba(${M},.75)`);gr.addColorStop(1,`rgba(${M},0)`);
+    q.fillStyle=gr;q.beginPath();q.arc(x,y,r,0,6.29);q.fill();
+  }
+  q.globalCompositeOperation='source-atop';
+  const sh=q.createLinearGradient(0,pad,0,pad+h);sh.addColorStop(0,`rgba(${S},0)`);sh.addColorStop(.55,`rgba(${S},.15)`);sh.addColorStop(1,`rgba(${S},.6)`);
+  q.fillStyle=sh;q.fillRect(0,0,t.width,t.height);
+  try{g.filter='blur('+Math.max(1,h/60)+'px)'}catch(e){}
+  g.drawImage(t,0,0);return c;
+}
+function build(){
+  const [nc,nr,ns]=CFG[scene.kind]||[0,0,0],k=calm?.35:1,tone=toneFor();
+  const over=['cloudy','rain','storm','drizzle','snow','fog'].includes(scene.kind),wind=scene.kind==='storm'?2.4:1;
+  clouds=[];
+  if(over)for(let i=0;i<Math.ceil(W/500)+2;i++){const w=650+Math.random()*450;
+    clouds.push({img:makeCloud(w,w*.32,tone,true),x:i*480-300+Math.random()*120,y:-w*.12+Math.random()*H*.08,v:.05*wind,a:.95})}
+  for(let i=0;i<nc;i++){const d=Math.random(),far=d<.45,w=(far?200:330)+Math.random()*(far?160:300);
+    clouds.push({img:makeCloud(w,w*.42,tone,false),x:Math.random()*(W+w)-w,y:(far?H*.06:H*.12)+Math.random()*H*(over?.3:.35),v:(far?.06:.14+Math.random()*.12)*wind,a:far?.7:.95,d:far?0:1})}
+  clouds.sort((a,b)=>(a.d||0)-(b.d||0));
+  drops=Array.from({length:Math.round(nr*k)},()=>({x:Math.random()*W,y:Math.random()*H,l:10+Math.random()*16,v:9+Math.random()*7}));
+  flakes=Array.from({length:Math.round(ns*k)},()=>({x:Math.random()*W,y:Math.random()*H,r:1.2+Math.random()*3,v:.5+Math.random()*1.3,p:Math.random()*6.28}));
+  stars=Array.from({length:160},()=>({x:Math.random()*W,y:Math.random()*H*.7,r:Math.random()*1.4+.2,p:Math.random()*6.28}));
+}
+function cloudShape(c,col){
+  const s=c.s*90;cx.fillStyle=col;cx.beginPath();
+  [[0,0,1],[.8,-.35,.8],[1.5,0,.9],[.7,.25,.85],[-.6,.15,.7]].forEach(([dx,dy,r])=>{cx.moveTo(c.x+dx*s+r*s,c.y+dy*s);cx.arc(c.x+dx*s,c.y+dy*s,r*s,0,6.29)});
+  cx.fill();
+}
+let t0=0;
+function frame(t){
+  const dt=Math.min(3,(t-t0)/16.7||1);t0=t;
+  const {kind,phase}=scene,night=phase==='night',gold=phase==='golden',wet=['rain','storm','drizzle','cloudy','fog','snow'].includes(kind);
+  let g=cx.createLinearGradient(0,0,0,H),cols=night?SKY.night:gold?SKY.golden:SKY.day[kind];
+  cols.forEach((c,i)=>g.addColorStop(i/(cols.length-1),c));cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  if(night&&wet){cx.fillStyle='rgba(40,46,60,.45)';cx.fillRect(0,0,W,H)}
+  if(gold&&wet){cx.fillStyle='rgba(60,50,70,.35)';cx.fillRect(0,0,W,H)}
+  if(night&&!wet||night&&kind==='partly'){stars.forEach(s=>{s.p+=.02*dt;cx.globalAlpha=.4+.6*Math.abs(Math.sin(s.p));cx.fillStyle='#fff';cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.29);cx.fill()});cx.globalAlpha=1}
+  const bx=W*.78,by=gold?H*.78:H*.2;
+  if(!wet||kind==='partly'){
+    if(night){const m=cx.createRadialGradient(bx,by,0,bx,by,140);m.addColorStop(0,'rgba(255,250,220,.35)');m.addColorStop(1,'rgba(255,250,220,0)');cx.fillStyle=m;cx.fillRect(bx-140,by-140,280,280);
+      cx.fillStyle='#f6f2d8';cx.beginPath();cx.arc(bx,by,38,0,6.29);cx.fill();cx.fillStyle='rgba(180,175,150,.35)';cx.beginPath();cx.arc(bx-10,by-8,8,0,6.29);cx.arc(bx+12,by+10,6,0,6.29);cx.fill()}
+    else{const r=gold?70:60,sg=cx.createRadialGradient(bx,by,0,bx,by,r*5);sg.addColorStop(0,gold?'rgba(255,190,110,.9)':'rgba(255,245,200,.9)');sg.addColorStop(.25,gold?'rgba(255,150,90,.35)':'rgba(255,240,180,.3)');sg.addColorStop(1,'rgba(255,220,150,0)');
+      cx.fillStyle=sg;cx.fillRect(0,0,W,H);cx.fillStyle=gold?'#ffb36b':'#fff4c4';cx.beginPath();cx.arc(bx,by,r,0,6.29);cx.fill()}
+  }
+  clouds.forEach(c=>{c.x+=c.v*dt;if(c.x>W+10)c.x=-c.img.width;cx.globalAlpha=c.a;cx.drawImage(c.img,c.x,c.y)});cx.globalAlpha=1;
+  if(kind==='fog'){for(let i=0;i<5;i++){const y=H*(.35+i*.14)+Math.sin(t/3000+i)*12;const fg=cx.createLinearGradient(0,y-60,0,y+60);fg.addColorStop(0,'rgba(230,234,238,0)');fg.addColorStop(.5,'rgba(230,234,238,.35)');fg.addColorStop(1,'rgba(230,234,238,0)');cx.fillStyle=fg;cx.fillRect(0,y-60,W,120)}}
+  if(drops.length){cx.strokeStyle='rgba(200,225,255,.55)';cx.lineWidth=1.3;cx.beginPath();
+    drops.forEach(d=>{d.y+=d.v*dt;d.x-=d.v*.18*dt;if(d.y>H){d.y=-20;d.x=Math.random()*W*1.2}cx.moveTo(d.x,d.y);cx.lineTo(d.x+d.l*.18,d.y-d.l)});cx.stroke()}
+  if(flakes.length){cx.fillStyle='rgba(255,255,255,.9)';flakes.forEach(f=>{f.y+=f.v*dt;f.p+=.02*dt;f.x+=Math.sin(f.p)*.6*dt;if(f.y>H){f.y=-6;f.x=Math.random()*W}cx.beginPath();cx.arc(f.x,f.y,f.r,0,6.29);cx.fill()})}
+  if(kind==='storm'&&!calm){if(flash<=0&&Math.random()<.004)flash=1;if(flash>0){cx.fillStyle=`rgba(230,235,255,${flash*.55})`;cx.fillRect(0,0,W,H);flash-=.06*dt}}
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+
+/* ---------- Radio ----------
+   Each station has a name and a search term. If a direct url is known it is tried first;
+   otherwise (or if it fails) the page asks the free Radio Browser directory for the
+   current stream address, so stations keep working even when their address changes. */
+const DEFAULT_ST=[
+  {name:'Nostalgia Radio',q:'Nostalgia Radio',cc:'RO'},
+  {name:'Radio ZU',q:'Radio ZU',cc:'RO'},
+  {name:'Kiss FM',q:'Kiss FM',cc:'RO',url:'https://live.kissfm.ro/kissfm.aacp'},
+  {name:'Itsy Bitsy',q:'Itsy Bitsy',cc:'RO'},
+  {name:'Radio Trinitas',q:'Trinitas',cc:'RO'},
+  {name:'Europa FM',q:'Europa FM',cc:'RO',url:'https://astreaming.edi.ro:8443/EuropaFM_aac'},
+  {name:'Digi FM',q:'Digi FM',cc:'RO',url:'https://edge76.rcs-rds.ro/digifm/digifm.mp3'},
+  {name:'Manele',q:'manele',cc:'RO'},
+  {name:'Colinde',q:'colinde',cc:'RO'}];
+let STATIONS=store.get('stations3',DEFAULT_ST);
+const RB=['de1','nl1','at1','de2','fi1'].map(s=>`https://${s}.api.radio-browser.info`);
+async function rb(path){for(const h of RB){try{const r=await fetch(h+path);if(r.ok)return await r.json()}catch(e){}}return []}
+async function rbSearch(q,cc){
+  const p=`/json/stations/search?name=${encodeURIComponent(q)}&order=votes&reverse=true&hidebroken=true&limit=10${cc?'&countrycode='+cc:''}`;
+  let res=await rb(p);if(!res.length&&cc)res=await rb(p.replace('&countrycode='+cc,''));
+  const okProto=u=>location.protocol!=='https:'||u.startsWith('https:');
+  return res.filter(s=>s.url_resolved&&okProto(s.url_resolved));
+}
+const au=new Audio();au.preload='none';au.volume=+$('vol').value;au.setAttribute('playsinline','');
+const SILENT='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';const isSilent=()=>au.src.startsWith('data:');
+let cur=Math.min(store.get('station',-1),STATIONS.length-1),tryId=0;
+/* iPad/iPhone only allow sound to start straight from a tap. A silent clip is played
+   inside the tap, which unlocks the player so the real station can start a moment later. */
+function unlock(){try{au.src=SILENT;au.play().catch(()=>{})}catch(e){}}
+/* Look up station addresses in the background as soon as the page opens,
+   so a tap can start the stream right away. */
+const cand={};
+async function prefetch(){const cache=store.get('stcache',{});
+  for(const s of STATIONS){if(cache[s.name]||cand[s.name]||!s.q)continue;
+    try{cand[s.name]=(await rbSearch(s.q,s.cc)).slice(0,6).map(r=>r.url_resolved)}catch(e){}}}
+function drawStations(){$('stations').innerHTML=STATIONS.map((s,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${esc(s.name)}</button>`).join('');
+  $('stName').textContent=cur>=0&&STATIONS[cur]?STATIONS[cur].name:'Alege un post';drawMyList()}
+function tryUrl(u,id){return new Promise(ok=>{
+  if(id!==tryId)return ok(false);
+  let done=false;const fin=v=>{if(done)return;done=true;clearTimeout(tm);au.removeEventListener('playing',y);au.removeEventListener('error',n);ok(v)};
+  const y=()=>{if(!isSilent())fin(true)},n=()=>{if(!isSilent())fin(false)},tm=setTimeout(()=>fin(false),10000);
+  au.addEventListener('playing',y);au.addEventListener('error',n);au.src=u;au.play().catch(()=>fin(false));
+})}
+function urlsFor(s){const cache=store.get('stcache',{}),u=[];
+  for(const x of [cache[s.name],s.url,...(cand[s.name]||[])])if(x&&!u.includes(x))u.push(x);return u}
+async function playSt(i){
+  const id=++tryId,s=STATIONS[i];cur=i;store.set('station',i);drawStations();$('stState').textContent='Se conectează…';
+  let urls=urlsFor(s);
+  if(!urls.length)unlock();
+  const ok=u=>{const c=store.get('stcache',{});c[s.name]=u;store.set('stcache',c)};
+  for(const u of urls){if(await tryUrl(u,id)){ok(u);return}if(id!==tryId)return}
+  if(s.q){$('stState').textContent='Caut adresa postului…';
+    const more=(await rbSearch(s.q,s.cc)).map(r=>r.url_resolved).filter(u=>!urls.includes(u)).slice(0,6);
+    for(const u of more){if(id!==tryId)return;if(await tryUrl(u,id)){ok(u);return}}}
+  if(id===tryId){try{au.pause()}catch(e){}$('stState').textContent='Postul nu răspunde acum. Încearcă altul.'}
+}
+$('stations').addEventListener('click',e=>{const b=e.target.closest('button');if(b)playSt(+b.dataset.i)});
+$('playBtn').addEventListener('click',()=>{if(cur<0||!STATIONS[cur]){if(STATIONS.length)playSt(0);return}
+  if(au.paused){if(au.src&&!isSilent())au.play().catch(()=>playSt(cur));else playSt(cur)}else au.pause()});
+au.addEventListener('playing',()=>{if(isSilent())return;$('stState').textContent='Live acum';$('playBtn').textContent='❚❚'});
+au.addEventListener('pause',()=>{if(isSilent())return;$('stState').textContent='Oprit';$('playBtn').textContent='▶'});
+$('vol').addEventListener('input',e=>au.volume=+e.target.value);
+
+/* My stations: add / remove from settings */
+function saveSt(){store.set('stations3',STATIONS);drawStations()}
+function drawMyList(){const el=$('myList');if(!el)return;
+  el.innerHTML=STATIONS.map((s,i)=>`<div class="mine"><span>${esc(s.name)}</span><button data-up="${i}" aria-label="Mută sus">↑</button><button data-del="${i}" aria-label="Șterge">✕</button></div>`).join('')||'<div class="msg">Niciun post.</div>'}
+$('myList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!==undefined){const i=+b.dataset.del;STATIONS.splice(i,1);if(cur===i){au.pause();cur=-1}else if(cur>i)cur--;store.set('station',cur);saveSt()}
+  if(b.dataset.up!==undefined){const i=+b.dataset.up;if(i>0){[STATIONS[i-1],STATIONS[i]]=[STATIONS[i],STATIONS[i-1]];if(cur===i)cur--;else if(cur===i-1)cur++;store.set('station',cur);saveSt()}}});
+async function stSearch(){
+  const q=$('stQ').value.trim();if(!q)return;$('stMsg').textContent='Caut…';$('stRes').innerHTML='';
+  const res=await rbSearch(q,'');
+  $('stMsg').textContent=res.length?'Apasă pe un post ca să-l adaugi:':'Nu am găsit nimic (sau nu e internet).';
+  $('stRes').innerHTML=res.map((s,i)=>`<button data-i="${i}">${esc(s.name.trim())} <small style="opacity:.7">${esc(s.country||'')}</small></button>`).join('');
+  $('stRes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=res[+b.dataset.i];
+    STATIONS.push({name:s.name.trim().slice(0,28),url:s.url_resolved,q:s.name.trim(),cc:s.countrycode||''});saveSt();
+    $('stMsg').textContent='Adăugat: '+s.name.trim();$('stRes').innerHTML=''};
+}
+$('stBtn').addEventListener('click',stSearch);
+$('stQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();stSearch()}});
+$('stReset').addEventListener('click',()=>{STATIONS=JSON.parse(JSON.stringify(DEFAULT_ST));cur=-1;store.set('station',-1);saveSt()});
+drawStations();prefetch();
+
+
+/* ---------- Weather alerts ----------
+   Checked after every weather update (every 10 min). Shows a banner on screen with a chime.
+   The same alert is not repeated for 3 hours. */
+let actx=null,lastKind=null,alTimer=0;
+const AL={on:store.get('alOn',true),snd:store.get('alSnd',true)};
+function drawAlBtns(){$('alOn').textContent=AL.on?'🔔 Alerte pornite':'🔕 Alerte oprite';$('alOn').className=AL.on?'on':'';
+  $('alSnd').textContent=AL.snd?'🔊 Cu sunet':'🔈 Fără sunet';$('alSnd').className=AL.snd?'on':''}
+$('alOn').addEventListener('click',()=>{AL.on=!AL.on;store.set('alOn',AL.on);drawAlBtns()});
+$('alSnd').addEventListener('click',()=>{AL.snd=!AL.snd;store.set('alSnd',AL.snd);drawAlBtns()});
+drawAlBtns();
+function chime(){if(!AL.snd||!actx)return;try{const t=actx.currentTime;[[880,0],[1175,.18],[1568,.36]].forEach(([f,d])=>{
+  const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);
+  g.gain.linearRampToValueAtTime(.25,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.9);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
+function showAlert(ico,title,body){
+  $('alIco').textContent=ico;$('alTitle').textContent=title;$('alBody').textContent=body;
+  $('alert').classList.add('show');chime();clearTimeout(alTimer);alTimer=setTimeout(()=>$('alert').classList.remove('show'),90000);
+}
+$('alClose').addEventListener('click',()=>$('alert').classList.remove('show'));
+$('alTest').addEventListener('click',()=>{$('panel').classList.remove('open');showAlert('🌧','Vine ploaia','Așa arată o alertă. Ploaie probabilă în jur de ora 15:00 (80%). Ia umbrela!')});
+function fire(key,ico,title,body){
+  const now=Date.now(),seen=store.get('alSeen',{});
+  for(const k in seen)if(now-seen[k]>2*86400000)delete seen[k];
+  if(seen[key]&&now-seen[key]<3*3600000){store.set('alSeen',seen);return false}
+  seen[key]=now;store.set('alSeen',seen);showAlert(ico,title,body);return true;
+}
+function checkAlerts(){
+  if(!wx||wx.fake||!AL.on)return;
+  const c=wx.current,[k]=codeInfo(c.weather_code),h=wx.hourly,now=Date.now()/1000;
+  const hh=t=>new Date(t*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+  const wet=x=>['rain','drizzle','storm'].includes(x),T=Math.round(c.temperature_2m),day=new Date().toDateString();
+  const next=[];if(h&&h.time){const i=h.time.findIndex(t=>t>now);if(i>=0)for(let j=i;j<Math.min(i+3,h.time.length);j++)next.push({k:codeInfo(h.weather_code[j])[0],t:h.time[j],p:Number(h.precipitation_probability[j])||0})}
+  let shown=false;
+  if(k==='storm')shown=fire('storm','⛈','Furtună acum','Fulgere și ploaie puternică. Închide geamurile și ferește-te de copaci.');
+  else if(k==='snow')shown=fire('snow','❄️','Ninge!',`Afară ninge, sunt ${T}°. Atenție pe drum.`);
+  else if(wet(k)&&lastKind&&!wet(lastKind))shown=fire('rain','🌧','A început să plouă',`Sunt ${T}°. Dacă ai rufe afară, e momentul să le strângi.`);
+  if(!shown&&!wet(k)&&k!=='snow'){
+    const r=next.find(x=>wet(x.k)&&x.p>=50),sn=next.find(x=>x.k==='snow'&&x.p>=40);
+    if(sn)shown=fire('snow-soon','🌨','Vine ninsoarea',`Probabil ninge în jur de ora ${hh(sn.t)} (${sn.p}%).`);
+    else if(r)shown=fire('rain-soon','☔','Vine ploaia',`Ploaie probabilă în jur de ora ${hh(r.t)} (${r.p}%). Ia umbrela!`);
+  }
+  if(!shown&&T>=30)shown=fire('heat-'+day,'🥵','Caniculă',`Sunt ${T}° afară. Bea multă apă și stai la umbră.`);
+  else if(!shown&&T>=25)shown=fire('hot-'+day,'☀️','E cald afară',`Sunt ${T}°. Zi frumoasă, nu uita de apă.`);
+  if(!shown&&T<=0)shown=fire('frost-'+day,'🥶','Îngheț',`Sunt ${T}°. Atenție la polei pe drum și gheață pe mașină.`);
+  if(!shown&&c.wind_speed_10m>=50)fire('wind-'+day,'💨','Vânt puternic',`Rafale de ${Math.round(c.wind_speed_10m)} km/h. Strânge lucrurile ușoare din curte.`);
+  lastKind=k;
+}
+
+/* ---------- Fullscreen + keep screen on ---------- */
+let lock=null;
+async function keepOn(){try{if('wakeLock' in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(e){}}
+document.addEventListener('click',()=>{keepOn();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock=null;keepOn()}});
+$('fsBtn').addEventListener('click',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}});
+
+/* ---------- Settings ---------- */
+const DEMO=[['Live',null],['☀️ Soare',['clear','day']],['⛅ Nori',['partly','day']],['☁️ Înnorat',['cloudy','day']],['🌧 Ploaie',['rain','day']],
+  ['⛈ Furtună',['storm','day']],['❄️ Ninsoare',['snow','day']],['🌫 Ceață',['fog','day']],['🌅 Apus',['clear','golden']],['🌙 Noapte',['clear','night']],['🌨 Ninge noaptea',['snow','night']]];
+$('demoBtns').innerHTML=DEMO.map((d,i)=>`<button data-i="${i}">${d[0]}</button>`).join('');
+$('demoBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=DEMO[+b.dataset.i][1];demo=d;
+  if(d)setScene(d[0],d[1]);else if(wx)renderWeather()});
+$('setBtn').addEventListener('click',()=>$('panel').classList.add('open'));
+$('closeBtn').addEventListener('click',()=>$('panel').classList.remove('open'));
+function setLoc(l){loc=l;store.set('loc',l);$('locName').textContent=l.name;wx=null;loadWeather()}
+async function search(){
+  const q=$('city').value.trim();if(!q)return;$('locMsg').textContent='Caut…';
+  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=ro&name='+encodeURIComponent(q));const j=await r.json();
+    const res=j.results||[];$('locMsg').textContent=res.length?'':'Nu am găsit orașul.';
+    $('cityRes').innerHTML=res.map((c,i)=>`<button data-i="${i}">${esc(c.name)}${c.admin1?', '+esc(c.admin1):''} — ${esc(c.country||'')}</button>`).join('');
+    $('cityRes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=res[+b.dataset.i];setLoc({name:c.name,lat:c.latitude,lon:c.longitude});$('cityRes').innerHTML='';$('locMsg').textContent='Salvat: '+c.name};
+  }catch(e){$('locMsg').textContent='Căutarea nu merge aici (fără internet).'}
+}
+$('cityBtn').addEventListener('click',search);
+$('city').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+$('gpsBtn').addEventListener('click',()=>{
+  if(!navigator.geolocation){$('locMsg').textContent='Tableta nu permite locația aici.';return}
+  $('locMsg').textContent='Caut locația…';
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const lat=p.coords.latitude,lon=p.coords.longitude;let name='Locația mea';
+    try{const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ro`);const j=await r.json();name=j.city||j.locality||name}catch(e){}
+    setLoc({name,lat,lon});$('locMsg').textContent='Salvat: '+name;
+  },()=>{$('locMsg').textContent='Locația nu e permisă. Caută orașul de mai sus.'},{timeout:10000});
+});
+}
+</script>
+</body>
+</html>
