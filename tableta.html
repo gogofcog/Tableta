@@ -211,7 +211,7 @@ tick();drawCal();setInterval(()=>{tick();drawCal()},1000);
 /* ---------- Weather ---------- */
 let wx=null,demo=null;
 async function loadWeather(){
-  const u=`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&hourly=weather_code,precipitation_probability&timezone=auto&timeformat=unixtime&forecast_days=6`;
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&hourly=weather_code,precipitation_probability&timezone=auto&timeformat=unixtime&forecast_days=6`;
   try{
     const r=await fetch(u);if(!r.ok)throw 0;wx=await r.json();wx.got=Date.now();
     $('demoTag').style.display='none';renderWeather();checkAlerts();
@@ -240,12 +240,19 @@ function renderWeather(){
     $('fc').innerHTML='<div class="day" style="grid-column:1/-1;background:none">Prognoza pe 6 zile apare aici când aplicația rulează pe tabletă.</div>';
     if(!demo)setScene('partly',ph);return;
   }
-  const c=wx.current,[kind,txt]=codeInfo(c.weather_code),ph=phaseNow();
+  const c=wx.current,ph=phaseNow();let [kind,txt]=codeInfo(c.weather_code);
+  /* Forecast models often miss local fog, so also read the signs of it:
+     low visibility, or air that is almost saturated with no wind. */
+  const vis=Number(c.visibility),dry=['clear','partly','cloudy'].includes(kind);
+  if(dry&&vis>0&&vis<1000){kind='fog';txt='Ceață'}
+  else if(dry&&vis>0&&vis<3000){kind='fog';txt='Ceață ușoară'}
+  else if(dry&&c.relative_humidity_2m>=95&&c.wind_speed_10m<=8){kind='fog';txt='Ceață probabilă'}
+  wx.kindNow=kind;
   $('nowIco').innerHTML=icon(kind,ph==='night');
   $('nowTemp').textContent=Math.round(c.temperature_2m)+'°';
   $('nowDesc').textContent=txt;
   const fmt=s=>new Date(s*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
-  $('nowDet').innerHTML=[`Se simte ${Math.round(c.apparent_temperature)}°`,`Umiditate ${c.relative_humidity_2m}%`,`Vânt ${Math.round(c.wind_speed_10m)} km/h`,
+  $('nowDet').innerHTML=[`Se simte ${Math.round(c.apparent_temperature)}°`,`Umiditate ${c.relative_humidity_2m}%`,`Vânt ${Math.round(c.wind_speed_10m)} km/h`,...(Number(c.visibility)>0?[`Vizibilitate ${c.visibility>=10000?'peste 10 km':c.visibility>=1000?(c.visibility/1000).toFixed(1).replace('.0','')+' km':Math.round(c.visibility)+' m'}`]:[]),
     `Răsărit ${fmt(wx.daily.sunrise[0])}`,`Apus ${fmt(wx.daily.sunset[0])}`,
     wx.fake?'Previzualizare':`Actualizat ${new Date(wx.got||Date.now()).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})}`].map(x=>`<span>${esc(x)}</span>`).join('');
   const dd=wx.daily;
@@ -348,13 +355,13 @@ const DEFAULT_ST=[
   {name:'Nostalgia Radio',q:'Nostalgia Radio',cc:'RO'},
   {name:'Radio ZU',q:'Radio ZU',cc:'RO'},
   {name:'Kiss FM',q:'Kiss FM',cc:'RO',url:'https://live.kissfm.ro/kissfm.aacp'},
-  {name:'Itsy Bitsy',q:'Itsy Bitsy',cc:'RO'},
+  {name:'Itsy Bitsy',q:'Itsy Bitsy',cc:'RO',site:'https://www.itsybitsy.ro/live'},
   {name:'Radio Trinitas',q:'Trinitas',cc:'RO'},
   {name:'Europa FM',q:'Europa FM',cc:'RO',url:'https://astreaming.edi.ro:8443/EuropaFM_aac'},
   {name:'Digi FM',q:'Digi FM',cc:'RO',url:'https://edge76.rcs-rds.ro/digifm/digifm.mp3'},
   {name:'Manele',q:'manele',cc:'RO'},
   {name:'Colinde',q:'colinde',cc:'RO'}];
-let STATIONS=store.get('stations3',DEFAULT_ST);
+let STATIONS=store.get('stations4',DEFAULT_ST);
 const RB=['de1','nl1','at1','de2','fi1'].map(s=>`https://${s}.api.radio-browser.info`);
 async function rb(path){for(const h of RB){try{const r=await fetch(h+path);if(r.ok)return await r.json()}catch(e){}}return []}
 async function rbSearch(q,cc){
@@ -380,7 +387,7 @@ function drawStations(){$('stations').innerHTML=STATIONS.map((s,i)=>`<button dat
 function tryUrl(u,id){return new Promise(ok=>{
   if(id!==tryId)return ok(false);
   let done=false;const fin=v=>{if(done)return;done=true;clearTimeout(tm);au.removeEventListener('playing',y);au.removeEventListener('error',n);ok(v)};
-  const y=()=>{if(!isSilent())fin(true)},n=()=>{if(!isSilent())fin(false)},tm=setTimeout(()=>fin(false),10000);
+  const y=()=>{if(!isSilent())fin(true)},n=()=>{if(!isSilent())fin(false)},tm=setTimeout(()=>fin(false),8000);
   au.addEventListener('playing',y);au.addEventListener('error',n);au.src=u;au.play().catch(()=>fin(false));
 })}
 function urlsFor(s){const cache=store.get('stcache',{}),u=[];
@@ -388,13 +395,15 @@ function urlsFor(s){const cache=store.get('stcache',{}),u=[];
 async function playSt(i){
   const id=++tryId,s=STATIONS[i];cur=i;store.set('station',i);drawStations();$('stState').textContent='Se conectează…';
   let urls=urlsFor(s);
-  if(!urls.length)unlock();
+  unlock();
   const ok=u=>{const c=store.get('stcache',{});c[s.name]=u;store.set('stcache',c)};
   for(const u of urls){if(await tryUrl(u,id)){ok(u);return}if(id!==tryId)return}
   if(s.q){$('stState').textContent='Caut adresa postului…';
     const more=(await rbSearch(s.q,s.cc)).map(r=>r.url_resolved).filter(u=>!urls.includes(u)).slice(0,6);
     for(const u of more){if(id!==tryId)return;if(await tryUrl(u,id)){ok(u);return}}}
-  if(id===tryId){try{au.pause()}catch(e){}$('stState').textContent='Postul nu răspunde acum. Încearcă altul.'}
+  if(id===tryId){try{au.pause()}catch(e){}const st=$('stState');
+    if(s.site){st.textContent='Nu merge aici. ';const a=document.createElement('a');a.href=s.site;a.target='_blank';a.rel='noopener';a.textContent='Ascultă pe site-ul lor ↗';a.style.color='#fff';st.appendChild(a)}
+    else st.textContent='Postul nu răspunde acum. Încearcă altul.'}
 }
 $('stations').addEventListener('click',e=>{const b=e.target.closest('button');if(b)playSt(+b.dataset.i)});
 $('playBtn').addEventListener('click',()=>{if(cur<0||!STATIONS[cur]){if(STATIONS.length)playSt(0);return}
@@ -404,7 +413,7 @@ au.addEventListener('pause',()=>{if(isSilent())return;$('stState').textContent='
 $('vol').addEventListener('input',e=>au.volume=+e.target.value);
 
 /* My stations: add / remove from settings */
-function saveSt(){store.set('stations3',STATIONS);drawStations()}
+function saveSt(){store.set('stations4',STATIONS);drawStations()}
 function drawMyList(){const el=$('myList');if(!el)return;
   el.innerHTML=STATIONS.map((s,i)=>`<div class="mine"><span>${esc(s.name)}</span><button data-up="${i}" aria-label="Mută sus">↑</button><button data-del="${i}" aria-label="Șterge">✕</button></div>`).join('')||'<div class="msg">Niciun post.</div>'}
 $('myList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -412,12 +421,17 @@ $('myList').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.dataset.up!==undefined){const i=+b.dataset.up;if(i>0){[STATIONS[i-1],STATIONS[i]]=[STATIONS[i],STATIONS[i-1]];if(cur===i)cur--;else if(cur===i-1)cur++;store.set('station',cur);saveSt()}}});
 async function stSearch(){
   const q=$('stQ').value.trim();if(!q)return;$('stMsg').textContent='Caut…';$('stRes').innerHTML='';
-  const res=await rbSearch(q,'');
-  $('stMsg').textContent=res.length?'Apasă pe un post ca să-l adaugi:':'Nu am găsit nimic (sau nu e internet).';
-  $('stRes').innerHTML=res.map((s,i)=>`<button data-i="${i}">${esc(s.name.trim())} <small style="opacity:.7">${esc(s.country||'')}</small></button>`).join('');
-  $('stRes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=res[+b.dataset.i];
-    STATIONS.push({name:s.name.trim().slice(0,28),url:s.url_resolved,q:s.name.trim(),cc:s.countrycode||''});saveSt();
-    $('stMsg').textContent='Adăugat: '+s.name.trim();$('stRes').innerHTML=''};
+  const res=(await rbSearch(q,'')).slice(0,12);
+  $('stMsg').textContent=res.length?'▶ ca să asculți de probă, + ca să-l adaugi în listă:':'Nu am găsit nimic (sau nu e internet).';
+  $('stRes').innerHTML=res.map((s,i)=>`<div class="mine"><span>${esc(s.name.trim())} <small style="opacity:.65">${esc(s.countrycode||'')} ${esc((s.codec||'').toLowerCase())}</small></span><button data-t="${i}" aria-label="Ascultă de probă">▶</button><button data-a="${i}" aria-label="Adaugă">+</button></div>`).join('');
+  $('stRes').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t!==undefined){const s=res[+b.dataset.t],id=++tryId;unlock();$('stMsg').textContent='Încerc '+s.name.trim()+'…';
+      const ok=await tryUrl(s.url_resolved,id);if(id!==tryId)return;
+      if(ok){$('stMsg').textContent='✓ Merge: '+s.name.trim()+'. Apasă + ca să-l păstrezi.';$('stName').textContent=s.name.trim()}
+      else{try{au.pause()}catch(x){}$('stMsg').textContent='✗ Nu merge: '+s.name.trim()+'. Încearcă altul din listă.'}}
+    if(b.dataset.a!==undefined){const s=res[+b.dataset.a];
+      STATIONS.push({name:s.name.trim().slice(0,28),url:s.url_resolved,q:s.name.trim(),cc:s.countrycode||''});saveSt();
+      $('stMsg').textContent='Adăugat: '+s.name.trim()}};
 }
 $('stBtn').addEventListener('click',stSearch);
 $('stQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();stSearch()}});
@@ -452,7 +466,7 @@ function fire(key,ico,title,body){
 }
 function checkAlerts(){
   if(!wx||wx.fake||!AL.on)return;
-  const c=wx.current,[k]=codeInfo(c.weather_code),h=wx.hourly,now=Date.now()/1000;
+  const c=wx.current,k=wx.kindNow||codeInfo(c.weather_code)[0],h=wx.hourly,now=Date.now()/1000;
   const hh=t=>new Date(t*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
   const wet=x=>['rain','drizzle','storm'].includes(x),T=Math.round(c.temperature_2m),day=new Date().toDateString();
   const next=[];if(h&&h.time){const i=h.time.findIndex(t=>t>now);if(i>=0)for(let j=i;j<Math.min(i+3,h.time.length);j++)next.push({k:codeInfo(h.weather_code[j])[0],t:h.time[j],p:Number(h.precipitation_probability[j])||0})}
@@ -465,6 +479,7 @@ function checkAlerts(){
     if(sn)shown=fire('snow-soon','🌨','Vine ninsoarea',`Probabil ninge în jur de ora ${hh(sn.t)} (${sn.p}%).`);
     else if(r)shown=fire('rain-soon','☔','Vine ploaia',`Ploaie probabilă în jur de ora ${hh(r.t)} (${r.p}%). Ia umbrela!`);
   }
+  if(!shown&&k==='fog'&&Number(c.visibility)>0&&c.visibility<1000)shown=fire('fog-'+day,'🌫','Ceață densă',`Vizibilitate sub 1 km. Atenție la volan, aprinde farurile.`);
   if(!shown&&T>=30)shown=fire('heat-'+day,'🥵','Caniculă',`Sunt ${T}° afară. Bea multă apă și stai la umbră.`);
   else if(!shown&&T>=25)shown=fire('hot-'+day,'☀️','E cald afară',`Sunt ${T}°. Zi frumoasă, nu uita de apă.`);
   if(!shown&&T<=0)shown=fire('frost-'+day,'🥶','Îngheț',`Sunt ${T}°. Atenție la polei pe drum și gheață pe mașină.`);
